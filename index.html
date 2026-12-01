@@ -3,359 +3,389 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Retinopatia diabética · Deep dive do TCC</title>
-  <meta name="description" content="Deep dive do TCC: ConvNeXt-Small treinado in-house comparado a LLMs multimodais zero-shot na classificação de retinopatia diabética." />
+  <title>Além do olhar humano · Retinopatia diabética</title>
+  <meta name="description" content="TCC Mackenzie 2026: um ConvNeXt-Small treinado para a tarefa comparado a LLMs multimodais na classificação de retinopatia diabética." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
   <style>
     :root {
-      --bg: #040406;
-      --panel: #0A0A0F;
-      --line: #1E1F2B;
-      --text: #D4D0C6;
-      --muted: #7A7D90;
-      --brasa: #E5383B;
-      --ciano: #3FB6C4;
-      --roxo: #8F7CF0;
+      --paper: #F6F2EA;
+      --paper-2: #EDE6DA;
+      --ink: #1D1B18;
+      --ink-2: #57524A;
+      --rule: #D6CDBE;
+      --red: #9B2C24;
+      --red-soft: #E9CFC6;
+      --dark: #141210;
+      --serif: 'Source Serif 4', Georgia, serif;
+      --sans: 'IBM Plex Sans', system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, sans-serif; line-height: 1.6; }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
-    section { padding: 72px 0; border-top: 1px solid var(--line); }
-    .lab { font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.14em; color: var(--brasa); }
-    h1, h2, h3 { font-family: Anton, sans-serif; font-weight: 400; text-transform: uppercase; margin: 0; }
-    h1 { font-size: clamp(44px, 8vw, 88px); line-height: 0.95; margin-top: 12px; }
-    h2 { font-size: clamp(34px, 5vw, 56px); line-height: 1; margin: 10px 0 18px; }
-    h3 { font-size: 22px; margin-bottom: 10px; }
-    p { margin: 0 0 14px; max-width: 72ch; }
-    .muted { color: var(--muted); }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    .cap { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
-    .card { background: var(--panel); border: 1px solid var(--line); padding: 20px; }
-    .grid { display: grid; gap: 16px; }
-    .g2 { grid-template-columns: 1fr; }
-    .g3 { grid-template-columns: 1fr; }
-    .g4 { grid-template-columns: repeat(2, 1fr); }
-    @media (min-width: 760px) { .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); } }
-    .stat { font-family: Anton, sans-serif; font-size: 56px; line-height: 1; }
-    .stat small { font-size: 0.5em; }
-    .hero-stats { margin-top: 36px; }
-    .tag { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--ciano); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; margin: 0 6px 6px 0; }
-    .note { border-left: 3px solid var(--brasa); padding: 10px 14px; background: var(--panel); margin: 16px 0; }
-    table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
-    th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-    th:first-child, td:first-child { text-align: left; }
-    th { color: var(--muted); font-weight: 500; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-    tr.best td { color: var(--brasa); }
-    .table-wrap { overflow-x: auto; }
-    .bar { height: 14px; background: var(--line); position: relative; min-width: 120px; }
-    .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ciano); }
-    .bar.red i { background: var(--brasa); }
-    .row { display: grid; grid-template-columns: 170px 1fr 60px; gap: 12px; align-items: center; margin-bottom: 12px; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .tabs button { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 8px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; cursor: pointer; }
-    .tabs button[aria-selected="true"] { border-color: var(--brasa); color: var(--brasa); }
-    ol.steps, ul.list { padding-left: 20px; margin: 0; }
-    ol.steps li, ul.list li { margin-bottom: 10px; max-width: 72ch; }
-    footer { padding: 40px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-    a { color: var(--ciano); }
-    .pipe { display: grid; gap: 10px; }
-    .pipe div { border: 1px solid var(--line); padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 13px; background: var(--panel); }
-    .pipe div b { color: var(--brasa); font-weight: 500; margin-right: 6px; }
-    .arrow { text-align: center; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 19px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    img { display: block; max-width: 100%; }
+    a { color: var(--red); text-underline-offset: 3px; }
+    .col { max-width: 700px; margin: 0 auto; padding: 0 22px; }
+    .wide { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+
+    /* cabeçalho */
+    .masthead { border-bottom: 1px solid var(--rule); }
+    .masthead .wide { display: flex; justify-content: space-between; gap: 16px; padding-top: 14px; padding-bottom: 14px; font-family: var(--sans); font-size: 13px; color: var(--ink-2); }
+    header.intro { padding: 64px 0 40px; }
+    .kicker { font-family: var(--sans); font-size: 14px; font-weight: 500; color: var(--red); margin: 0 0 14px; }
+    h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.04; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 20px; }
+    .dek { font-size: 23px; line-height: 1.45; color: var(--ink-2); margin: 0 0 24px; }
+    .byline { font-family: var(--sans); font-size: 14px; color: var(--ink-2); border-top: 1px solid var(--rule); padding-top: 14px; }
+    .byline b { color: var(--ink); font-weight: 600; }
+
+    /* faixa de retinas */
+    .lightbox { background: var(--dark); color: #CFC8BC; padding: 34px 0 22px; margin: 8px 0 0; }
+    .grades { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+    .grades figure { margin: 0; }
+    .grades img { border-radius: 50%; aspect-ratio: 1; object-fit: cover; width: 100%; }
+    .grades figcaption { font-family: var(--sans); font-size: 13px; text-align: center; margin-top: 10px; }
+    .grades figcaption span { display: block; color: #8A8378; font-size: 12px; }
+    .lightbox .credit { font-family: var(--sans); font-size: 12px; color: #8A8378; margin-top: 22px; }
+
+    /* texto */
+    main section { padding: 56px 0 8px; }
+    h2 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 18px; }
+    h3 { font-family: var(--sans); font-size: 15px; font-weight: 600; margin: 28px 0 10px; }
+    p { margin: 0 0 18px; }
+    .lead::first-letter { float: left; font-size: 74px; line-height: 0.82; font-weight: 700; padding: 6px 10px 0 0; color: var(--red); }
+    .aside { font-family: var(--sans); font-size: 15px; line-height: 1.55; color: var(--ink-2); border-left: 2px solid var(--red); padding: 2px 0 2px 16px; margin: 24px 0; }
+    .aside b { color: var(--ink); }
+    hr.sep { border: 0; text-align: center; margin: 48px 0 0; }
+    hr.sep::after { content: '· · ·'; color: var(--ink-2); letter-spacing: 0.5em; }
+
+    /* número em destaque, dentro do texto */
+    .pull { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); margin: 30px 0 34px; }
+    .pull div { padding: 18px 0 16px; }
+    .pull div + div { border-left: 1px solid var(--rule); padding-left: 22px; }
+    .pull .n { font-size: 56px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    .pull .n.red { color: var(--red); }
+    .pull .l { font-family: var(--sans); font-size: 14px; color: var(--ink-2); margin-top: 8px; }
+
+    /* figuras */
+    figure.fig { margin: 30px 0; }
+    figure.fig figcaption { font-family: var(--sans); font-size: 14px; line-height: 1.5; color: var(--ink-2); margin-top: 10px; }
+    figure.fig figcaption b { color: var(--ink); }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .pair img { border-radius: 50%; background: var(--dark); }
+    .pair div span { display: block; font-family: var(--sans); font-size: 13px; text-align: center; margin-top: 8px; color: var(--ink-2); }
+
+    /* tabelas */
+    table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 15px; font-variant-numeric: tabular-nums; }
+    caption { caption-side: bottom; text-align: left; font-size: 14px; color: var(--ink-2); padding-top: 10px; }
+    th, td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--rule); }
+    th:first-child, td:first-child { text-align: left; padding-left: 0; }
+    thead th { font-weight: 500; color: var(--ink-2); font-size: 13px; border-bottom: 1px solid var(--ink); }
+    tbody tr:last-child td { border-bottom: 2px solid var(--ink); }
+    tr.us td { font-weight: 600; }
+    tr.us td:first-child { color: var(--red); }
+    .scroll { overflow-x: auto; }
+
+    /* QWK em pontos */
+    .dots { font-family: var(--sans); font-size: 14px; margin: 26px 0 8px; }
+    .dots .r { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; height: 34px; }
+    .dots .track { position: relative; height: 1px; background: var(--rule); }
+    .dots .track b { position: absolute; top: -6px; width: 13px; height: 13px; border-radius: 50%; background: var(--ink-2); transform: translateX(-50%); }
+    .dots .track em { position: absolute; top: -10px; font-style: normal; font-size: 13px; transform: translateX(12px); color: var(--ink-2); }
+    .dots .r.us .track b { background: var(--red); }
+    .dots .r.us .track em, .dots .r.us > span { color: var(--red); font-weight: 600; }
+    .dots .axis { display: grid; grid-template-columns: 150px 1fr; gap: 14px; color: var(--ink-2); font-size: 12px; }
+    .dots .axis div { display: flex; justify-content: space-between; border-top: 1px solid var(--ink); padding-top: 4px; }
+
+    /* abas por classe */
+    .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--ink); border-radius: 4px; overflow: hidden; margin: 6px 0 16px; font-family: var(--sans); }
+    .seg button { font: inherit; font-size: 14px; background: transparent; color: var(--ink); border: 0; padding: 7px 14px; cursor: pointer; }
+    .seg button + button { border-left: 1px solid var(--ink); }
+    .seg button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+    .rbar { height: 8px; background: var(--paper-2); min-width: 90px; }
+    .rbar i { display: block; height: 100%; background: var(--ink-2); }
+    .rbar.low i { background: var(--red); }
+    #class-note { font-family: var(--sans); font-size: 15px; color: var(--ink-2); margin-top: 14px; }
+
+    /* matriz de confusão */
+    .cm { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 2px; font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; max-width: 620px; }
+    .cm .h { font-size: 12px; color: var(--ink-2); text-align: center; padding: 6px 2px; align-self: end; }
+    .cm .rh { font-size: 13px; color: var(--ink-2); text-align: right; padding: 0 10px 0 0; align-self: center; white-space: nowrap; }
+    .cm .c { aspect-ratio: 1.5; display: flex; align-items: center; justify-content: center; border-radius: 2px; }
+    .cm .c.diag { outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+    .axisnote { font-family: var(--sans); font-size: 12px; color: var(--ink-2); max-width: 620px; display: flex; justify-content: space-between; margin-top: 6px; }
+
+    .two { display: grid; gap: 26px; grid-template-columns: 1fr; }
+    @media (min-width: 820px) { .two { grid-template-columns: 1fr 1fr; } }
+    .two h3 { margin-top: 0; }
+    .two ul { margin: 0; padding-left: 18px; font-size: 17px; }
+    .two li { margin-bottom: 8px; }
+
+    blockquote.prompt { margin: 22px 0; padding: 18px 20px; background: var(--paper-2); font-family: var(--sans); font-size: 15px; line-height: 1.55; border-radius: 2px; }
+
+    dl.spec { display: grid; grid-template-columns: 170px 1fr; margin: 20px 0; font-family: var(--sans); font-size: 15px; border-top: 1px solid var(--ink); }
+    dl.spec dt, dl.spec dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+    dl.spec dt { color: var(--ink-2); }
+
+    footer { margin-top: 72px; border-top: 1px solid var(--rule); padding: 28px 0 56px; font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
+    footer p { margin: 0 0 8px; }
+
+    @media (max-width: 620px) {
+      body { font-size: 18px; }
+      .grades { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+      .grades figcaption { font-size: 11px; }
+      .grades figcaption span { display: none; }
+      .pull .n { font-size: 42px; }
+      .dots .r, .dots .axis { grid-template-columns: 110px 1fr; }
+      dl.spec { grid-template-columns: 1fr; }
+      dl.spec dt { border-bottom: 0; padding-bottom: 0; }
+      .masthead .wide span:last-child { display: none; }
+    }
   </style>
 </head>
 <body>
 
-<header class="wrap" style="padding-top:56px">
-  <div class="lab">TCC · VISÃO COMPUTACIONAL · MACKENZIE 2026</div>
-  <h1>Retinopatia<br />diabética</h1>
-  <p style="font-size:20px;margin-top:20px;max-width:60ch">
-    Um modelo treinado do zero para a tarefa, comparado a três LLMs multimodais de uso geral na classificação dos cinco estágios da doença em fotos de fundo de olho.
-  </p>
-  <div>
-    <span class="tag">ConvNeXt-Small</span><span class="tag">Regressão ordinal</span><span class="tag">PyTorch · timm</span><span class="tag">EyePACS · Kaggle</span><span class="tag">Zero-shot LLMs</span>
-  </div>
-  <div class="grid g4 hero-stats">
-    <div class="card"><div class="stat">83<small>%</small></div><div class="cap">acurácia · ConvNeXt</div></div>
-    <div class="card"><div class="stat">0,83</div><div class="cap">QWK · ConvNeXt</div></div>
-    <div class="card"><div class="stat">0,45</div><div class="cap">QWK · melhor LLM</div></div>
-    <div class="card"><div class="stat">5.270</div><div class="cap">imagens no teste</div></div>
+<div class="masthead">
+  <div class="wide"><span>Danilo Honda · <a href="https://danilohonda.github.io/portifolio/">portfólio</a></span><span>Trabalho de Conclusão de Curso · Mackenzie, 2026</span></div>
+</div>
+
+<header class="intro">
+  <div class="col">
+    <p class="kicker">Visão computacional aplicada à saúde</p>
+    <h1>Além do olhar humano</h1>
+    <p class="dek">Uma rede treinada para reconhecer retinopatia diabética contra três IAs generalistas, no mesmo exame e com o mesmo gabarito. Quem chega mais perto do oftalmologista?</p>
+    <div class="byline"><b>Danilo Honda</b> e <b>Luis Darre</b> · orientação de Anderson Borba · Faculdade de Computação e Informática</div>
   </div>
 </header>
 
-<section>
-  <div class="wrap">
-    <div class="lab">01 · CONTEXTO</div>
-    <h2>Por que isso importa</h2>
-    <p>
-      A retinopatia diabética é a principal causa de cegueira evitável em adultos. A triagem em massa depende de especialistas que são escassos, e a leitura de um mesmo exame varia de um profissional para outro.
-    </p>
-    <p>
-      Ao mesmo tempo, muita gente já pergunta a LLMs generalistas se uma foto de retina é normal. Este trabalho testa essa prática de forma controlada: quanto um modelo de propósito geral acerta, comparado a um modelo treinado para a tarefa?
-    </p>
-    <div class="note">
-      Este projeto é uma pesquisa acadêmica. Não é um dispositivo médico nem substitui a avaliação de um oftalmologista.
+<div class="lightbox">
+  <div class="wide">
+    <div class="grades">
+      <figure><img src="img/grau0.jpg" alt="Retinografia sem sinais de retinopatia" /><figcaption>0 · Saudável<span>sem lesões</span></figcaption></figure>
+      <figure><img src="img/grau1.jpg" alt="Retinografia com retinopatia leve" /><figcaption>1 · Leve<span>microaneurismas</span></figcaption></figure>
+      <figure><img src="img/grau2.jpg" alt="Retinografia com retinopatia moderada" /><figcaption>2 · Moderada<span>hemorragias, exsudatos</span></figcaption></figure>
+      <figure><img src="img/grau3.jpg" alt="Retinografia com retinopatia severa" /><figcaption>3 · Severa<span>lesões em vários quadrantes</span></figcaption></figure>
+      <figure><img src="img/grau4.jpg" alt="Retinografia com retinopatia proliferativa" /><figcaption>4 · Proliferativa<span>vasos novos, risco de cegueira</span></figcaption></figure>
     </div>
+    <p class="credit">Os cinco estágios da doença, em exames reais do conjunto EyePACS.</p>
+  </div>
+</div>
+
+<main>
+
+<section>
+  <div class="col">
+    <p class="lead">A retinopatia diabética é uma das principais causas de cegueira evitável em adultos. Ela pode ser tratada se for vista cedo, e vê-la cedo exige que um especialista examine o fundo de olho de cada paciente diabético. Esses especialistas são poucos, e dois deles nem sempre dão o mesmo diagnóstico para a mesma foto.</p>
+    <p>Ao mesmo tempo, muita gente já manda fotos de exames para assistentes de IA e pergunta se está tudo bem. Por isso quisemos medir, de forma controlada, quanto um modelo generalista acerta diante de um modelo treinado só para essa tarefa.</p>
+
+    <div class="pull">
+      <div><div class="n red">0,83</div><div class="l">QWK do nosso ConvNeXt-Small, com 83% de acurácia</div></div>
+      <div><div class="n">0,45</div><div class="l">QWK do melhor LLM testado, o Gemini 3 Flash</div></div>
+    </div>
+
+    <p>A diferença ficou longe de ser marginal. Os LLMs tendem a chamar quase tudo de saudável, inclusive casos graves. Os erros do modelo especializado, por outro lado, quase sempre caem no estágio vizinho.</p>
+    <p class="aside">Pesquisa acadêmica. Nenhum dos modelos é um dispositivo médico, e nenhum substitui a avaliação de um oftalmologista.</p>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <div class="lab">02 · DADOS</div>
-    <h2>EyePACS, dividido por paciente</h2>
-    <p>
-      O conjunto vem da competição <em>Diabetic Retinopathy Detection</em> do Kaggle, com imagens cedidas pela EyePACS. São 35.126 imagens em cinco classes de gravidade, segundo as diretrizes clínicas da RD.
-    </p>
-    <p>
-      A divisão foi feita <strong>no nível do paciente</strong>: se um olho de uma pessoa cai no teste, o outro também fica no teste. Assim o modelo não vê, no treino, características do mesmo indivíduo que aparece na avaliação.
-    </p>
-    <div class="table-wrap card">
+  <div class="col">
+    <h2>35 mil exames, separados por paciente</h2>
+    <p>Usamos as imagens da competição <em>Diabetic Retinopathy Detection</em> do Kaggle, cedidas pela EyePACS: 35.126 retinografias graduadas de 0 a 4. Os dois olhos de uma mesma pessoa ficam sempre no mesmo grupo. Se não fosse assim, o modelo poderia "reconhecer" o paciente no teste em vez de reconhecer a doença.</p>
+    <div class="scroll">
       <table>
-        <thead><tr><th>Classe</th><th>Treino</th><th>Validação</th><th>Teste</th></tr></thead>
+        <thead><tr><th>Estágio</th><th>Treino</th><th>Validação</th><th>Teste</th></tr></thead>
         <tbody>
           <tr><td>0 · Saudável</td><td>18.074</td><td>3.853</td><td>3.883</td></tr>
           <tr><td>1 · Leve</td><td>1.727</td><td>364</td><td>352</td></tr>
           <tr><td>2 · Moderada</td><td>3.695</td><td>798</td><td>799</td></tr>
           <tr><td>3 · Severa</td><td>597</td><td>131</td><td>145</td></tr>
           <tr><td>4 · Proliferativa</td><td>495</td><td>122</td><td>91</td></tr>
-          <tr style="color:var(--text)"><td><strong>Total</strong></td><td><strong>24.588</strong></td><td><strong>5.268</strong></td><td><strong>5.270</strong></td></tr>
+          <tr><td><b>Total</b></td><td><b>24.588</b></td><td><b>5.268</b></td><td><b>5.270</b></td></tr>
         </tbody>
+        <caption>O conjunto de teste ficou isolado até a avaliação final.</caption>
       </table>
     </div>
-    <p style="margin-top:16px">
-      A base é muito desbalanceada: 73,7% do teste é de exames saudáveis, e a classe proliferativa tem só 91 imagens. Isso muda o que "acertar" significa, como você vai ver nos resultados.
-    </p>
+    <p style="margin-top:22px">A base é muito desequilibrada: 73,7% do teste são exames saudáveis, e há só 91 casos proliferativos. Um modelo que respondesse sempre "saudável" já acertaria quase três em cada quatro imagens. Por isso a acurácia sozinha engana, e usamos o QWK como métrica principal.</p>
+    <p class="aside"><b>O que é o QWK.</b> É o quanto o modelo concorda com o médico, de 0 (acaso) a 1 (concordância perfeita). O erro pesa pela distância ao quadrado: errar por um estágio custa 1, e errar por quatro custa 16. Confundir proliferativa com saudável é muito pior do que confundir leve com moderada.</p>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <div class="lab">03 · MÉTODO DO MODELO IN-HOUSE</div>
-    <h2>ConvNeXt-Small como regressão ordinal</h2>
-    <p>
-      A retinopatia tem uma ordem clínica: saudável &lt; leve &lt; moderada &lt; severa &lt; proliferativa. Um classificador multiclasse trata um erro entre vizinhos e um erro entre extremos com o mesmo peso. Aqui o modelo prevê um único número contínuo, e a ordem entra na função de perda.
-    </p>
-    <div class="grid g2" style="margin-top:24px">
-      <div class="pipe">
-        <div><b>1</b>Recorte automático das bordas pretas do fundo</div>
-        <div><b>2</b>Redimensionamento para 512 × 512</div>
-        <div><b>3</b>Ben Graham: subtração de um blur gaussiano local (σ = 10), que neutraliza sombras e variações de iluminação</div>
-        <div><b>4</b>Data augmentation: rotação, espelhamento e ajuste de contraste</div>
-        <div><b>5</b>WeightedRandomSampler: amostra as classes raras com mais frequência</div>
-        <div><b>6</b>ConvNeXt-Small (ImageNet-22k → 1k, 384 px) com cabeça de regressão</div>
-        <div><b>7</b>OptimizedRounder: 4 limiares ajustados no conjunto de validação para maximizar o QWK</div>
-        <div><b>8</b>TTA: média de 4 variações (original, espelhamentos) antes do arredondamento</div>
+  <div class="col">
+    <h2>Antes de a rede ver a imagem</h2>
+    <p>As fotos chegam com brilho, cor e foco diferentes, porque vêm de câmeras e clínicas diferentes. Cortamos as bordas pretas, redimensionamos para 512 × 512 e aplicamos o filtro de Ben Graham: de cada pixel subtraímos uma versão desfocada da vizinhança. O que sobra é só o contraste local.</p>
+    <figure class="fig">
+      <div class="pair">
+        <div><img src="img/original.jpg" alt="Retinografia original" /><span>Original</span></div>
+        <div><img src="img/bengraham.jpg" alt="A mesma retinografia após o filtro de Ben Graham" /><span>Depois do filtro</span></div>
       </div>
-      <div class="card">
-        <h3>Configuração de treino</h3>
-        <ul class="list mono" style="font-size:13px">
-          <li>Função de perda: Smooth L1 (Huber)</li>
-          <li>Otimizador: AdamW, lr = 1e-4</li>
-          <li>Warmup linear de 2 épocas, depois cosine annealing</li>
-          <li>Batch size = 4 (limitado pela VRAM)</li>
-          <li>Precisão mista (AMP) e gradient clipping (max_norm = 5)</li>
-          <li>Early stopping com paciência de 6 épocas, guiado pelo QWK de validação</li>
-          <li>Busca de hiperparâmetros em subconjuntos reduzidos, com ranking por QWK + F1 macro</li>
-        </ul>
-      </div>
-    </div>
-    <div class="note" style="margin-top:24px">
-      <strong>Resultado negativo:</strong> tentar reduzir a intensidade do balanceamento (weight_power de 1,0 para 0,7) piorou o QWK global e o de todas as classes, inclusive a leve. Para esta base, o balanceamento forte foi o melhor ponto.
-    </div>
+      <figcaption><b>A cor muda, e é de propósito.</b> O fundo fica cinza, porque não difere da vizinhança. Os vasos ficam azulados, porque têm menos vermelho que o tecido ao redor. Bordas de vasos, microaneurismas e exsudatos ficam muito mais nítidos.</figcaption>
+    </figure>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <div class="lab">04 · PROTOCOLO DOS LLMS</div>
-    <h2>Zero-shot, sem ajuste</h2>
-    <p>
-      Os LLMs receberam a mesma imagem de teste, codificada em Base64, e o mesmo comando. Nenhum deles foi ajustado para a tarefa. O objetivo era medir o que um modelo de uso geral entrega de cara.
-    </p>
-    <div class="card mono" style="font-size:13px;margin:16px 0">
-      "Você é um modelo especializado em detecção de retinopatia diabética. Classifique a imagem que está recebendo em base 64 a seguir em uma das seguintes categorias: Healthy; Mild DR; Moderate DR; Severe DR; Proliferative DR. Responda APENAS com o nome exato da categoria."
-    </div>
-    <p>Modelos testados: Gemini 3 Flash, Gemini 3.5 Flash e Gemma-4-26b-a4b-it, via API do Google.</p>
+  <div class="col">
+    <h2>O modelo: uma nota, não uma categoria</h2>
+    <p>Partimos de uma ConvNeXt-Small já treinada com milhões de fotos comuns (ImageNet-22k, refinada em 1k a 384 px) e a ensinamos a olhar retinas. Escolhemos essa rede porque ela é uma CNN modernizada: tem o desempenho dos Vision Transformers, mas continua eficiente com o volume de dados e a GPU que tínhamos.</p>
+    <p>A doença tem uma ordem natural, então a rede não escolhe entre cinco caixas. Ela devolve uma nota contínua de gravidade, como 1,8 ou 3,2. Depois, quatro limiares ajustados na validação (0,71 · 1,32 · 2,46 · 3,90) transformam essa nota em estágio. Assim, errar por um estágio custa menos que errar por quatro, já durante o treino.</p>
+    <dl class="spec">
+      <dt>Arquitetura</dt><dd>ConvNeXt-Small, cerca de 50 milhões de parâmetros, cabeça de regressão</dd>
+      <dt>Perda</dt><dd>Smooth L1 (Huber)</dd>
+      <dt>Otimização</dt><dd>AdamW, lr 1e-4, warmup de 2 épocas e decaimento cosseno</dd>
+      <dt>Desequilíbrio</dt><dd>WeightedRandomSampler, que sorteia mais vezes as classes raras</dd>
+      <dt>Parada</dt><dd>Early stopping pelo QWK de validação; melhor época, a 23ª</dd>
+      <dt>Hiperparâmetros</dt><dd>Grid search de 18 combinações em uma amostra reduzida</dd>
+      <dt>Inferência</dt><dd>Média de 4 versões espelhadas da mesma imagem (TTA)</dd>
+    </dl>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <div class="lab">05 · RESULTADOS GERAIS</div>
-    <h2>Comparação no conjunto de teste</h2>
-    <p class="muted">5.270 imagens, mesmo conjunto para todos os modelos.</p>
-    <div class="table-wrap card" style="margin-top:16px">
+  <div class="col">
+    <h2>Os LLMs, do jeito que alguém usaria</h2>
+    <p>Gemini 3 Flash, Gemini 3.5 Flash e Gemma 4 (26B) receberam cada imagem de teste pela API do Google, com o mesmo comando e nenhum ajuste para a tarefa. A ideia era medir o que um modelo generalista entrega de cara:</p>
+    <blockquote class="prompt">"Você é um modelo especializado em detecção de retinopatia diabética. Classifique a imagem a seguir em uma das seguintes categorias: Healthy; Mild DR; Moderate DR; Severe DR; Proliferative DR. Responda APENAS com o nome exato da categoria."</blockquote>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <h2>O resultado</h2>
+    <p>Todos os modelos foram avaliados nas mesmas 5.270 imagens de teste.</p>
+
+    <div class="dots" aria-label="QWK por modelo">
+      <div class="r us"><span>ConvNeXt-Small</span><div class="track"><b style="left:83%"></b><em style="left:83%">0,83</em></div></div>
+      <div class="r"><span>Gemini 3 Flash</span><div class="track"><b style="left:45%"></b><em style="left:45%">0,45</em></div></div>
+      <div class="r"><span>Gemini 3.5 Flash</span><div class="track"><b style="left:43%"></b><em style="left:43%">0,43</em></div></div>
+      <div class="r"><span>Gemma 4 26B</span><div class="track"><b style="left:28%"></b><em style="left:28%">0,28</em></div></div>
+      <div class="axis"><span></span><div><span>0</span><span>0,25</span><span>0,5</span><span>0,75</span><span>1 · QWK</span></div></div>
+    </div>
+
+    <div class="scroll" style="margin-top:30px">
       <table>
         <thead><tr><th>Modelo</th><th>QWK</th><th>Acurácia</th><th>Recall macro</th><th>F1 macro</th></tr></thead>
         <tbody>
-          <tr class="best"><td>ConvNeXt-Small (in-house)</td><td>0,83</td><td>0,83</td><td>0,62</td><td>0,62</td></tr>
-          <tr><td>Gemini 3 Flash</td><td>0,45</td><td>0,74</td><td>0,26</td><td>0,22</td></tr>
+          <tr class="us"><td>ConvNeXt-Small</td><td>0,83</td><td>0,83</td><td>0,62</td><td>0,62</td></tr>
+          <tr><td>Gemini 3 Flash</td><td>0,45</td><td>0,74</td><td>0,32</td><td>0,35</td></tr>
           <tr><td>Gemini 3.5 Flash</td><td>0,43</td><td>0,76</td><td>0,32</td><td>0,34</td></tr>
-          <tr><td>Gemma-4-26b-a4b-it</td><td>0,28</td><td>0,73</td><td>0,27</td><td>0,27</td></tr>
+          <tr><td>Gemma 4 26B</td><td>0,28</td><td>0,73</td><td>0,27</td><td>0,27</td></tr>
         </tbody>
+        <caption>"Macro" é a média simples das cinco classes, de modo que cada estágio pesa igual, por mais raro que seja.</caption>
       </table>
     </div>
-    <h3 style="margin-top:32px">QWK: quanto cada modelo concorda com o gabarito</h3>
-    <div class="row"><span>ConvNeXt-Small</span><div class="bar"><i style="width:83%"></i></div><span>0,83</span></div>
-    <div class="row"><span>Gemini 3 Flash</span><div class="bar red"><i style="width:45%"></i></div><span>0,45</span></div>
-    <div class="row"><span>Gemini 3.5 Flash</span><div class="bar red"><i style="width:43%"></i></div><span>0,43</span></div>
-    <div class="row"><span>Gemma-4-26b</span><div class="bar red"><i style="width:28%"></i></div><span>0,28</span></div>
-    <div class="note">
-      <strong>Leitura da acurácia:</strong> ficar sempre em "saudável" já acerta 73,7% do teste. O Gemma-4 (73%) ficou abaixo desse piso, e os outros LLMs mal passaram dele. Por isso o QWK, que penaliza erros grandes, conta mais a história.
-    </div>
+    <p style="margin-top:22px">Olhando só a acurácia, os LLMs parecem razoáveis, entre 73% e 76%. Só que responder "saudável" para tudo já daria 73,7%. O Gemma 4 ficou abaixo desse piso, e os Gemini mal passaram dele.</p>
+
+    <h3>Estágio por estágio</h3>
+    <p style="font-size:17px">Recall é a fração dos casos reais de cada estágio que o modelo encontrou.</p>
+    <div class="seg" role="tablist" id="tabs"></div>
+    <div class="scroll"><table id="class-table"></table></div>
+    <p id="class-note"></p>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <div class="lab">06 · POR CLASSE</div>
-    <h2>Onde cada modelo acerta</h2>
-    <p class="muted">Recall = dos casos reais de cada estágio, quantos o modelo identificou.</p>
-    <div class="tabs" role="tablist" id="tabs"></div>
-    <div class="table-wrap card">
-      <table id="class-table"></table>
-    </div>
-    <div id="class-notes" class="note"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="lab">07 · ERROS</div>
+  <div class="col">
     <h2>Para onde vão os erros</h2>
-    <div class="grid g2">
-      <div class="card">
-        <h3 style="color:var(--brasa)">LLMs: tudo vira saudável</h3>
-        <ul class="list">
-          <li>Gemma-4: 332 dos 352 casos leves e 655 dos 799 moderados foram classificados como saudáveis.</li>
-          <li>Gemma-4: 70 de 145 severos e 41 de 91 proliferativos também viraram saudáveis, o erro mais perigoso.</li>
-          <li>Gemini 3 Flash: 323 dos 352 casos leves foram para saudável. Dos 145 severos, só 7 foram identificados.</li>
+    <p>Cada linha é o diagnóstico real e cada coluna é o que o ConvNeXt respondeu. Quanto mais escura a célula, mais casos ela tem. A diagonal são os acertos.</p>
+    <figure class="fig">
+      <div class="cm" id="cm"></div>
+      <div class="axisnote"><span>linha = gabarito</span><span>coluna = previsão do modelo</span></div>
+    </figure>
+    <div class="two" style="margin-top:30px">
+      <div>
+        <h3>ConvNeXt: erra para o vizinho</h3>
+        <ul>
+          <li>142 dos 352 casos leves foram classificados como saudáveis, o ponto fraco do modelo.</li>
+          <li>Dos moderados, 121 foram para leve e 106 para severo, todos a um estágio de distância.</li>
+          <li>Dos 91 proliferativos, só 3 foram chamados de saudáveis.</li>
         </ul>
       </div>
-      <div class="card">
-        <h3 style="color:var(--ciano)">ConvNeXt: erros entre vizinhos</h3>
-        <ul class="list">
-          <li>142 dos 352 casos leves foram classificados como saudáveis: o ponto fraco do modelo.</li>
-          <li>121 dos 799 moderados foram confundidos com leves, um erro de um nível.</li>
-          <li>Dos 91 proliferativos, 22 foram para severo, um nível de distância.</li>
+      <div>
+        <h3>LLMs: quase tudo vira saudável</h3>
+        <ul>
+          <li>Gemma 4: 332 dos 352 leves e 655 dos 799 moderados foram para saudável.</li>
+          <li>Gemma 4: 41 dos 91 proliferativos também, que é o erro mais perigoso numa triagem.</li>
+          <li>Gemini 3 Flash: dos 145 severos, identificou só 7.</li>
         </ul>
       </div>
     </div>
-    <p style="margin-top:20px">
-      Em triagem, um falso negativo grave, que deixa passar um paciente que precisa de tratamento, é o erro mais caro. No ConvNeXt, os erros graves são quase sempre de um nível de distância. O QWK penaliza mais os erros grandes, por isso esse padrão aparece no resultado.
-    </p>
   </div>
 </section>
 
 <section>
-  <div class="wrap">
-    <div class="lab">08 · LIMITAÇÕES</div>
-    <h2>O que este trabalho não mostra</h2>
-    <ul class="list">
-      <li>Um único conjunto de teste, de uma única fonte (EyePACS). Não há validação externa em outro hospital ou outro equipamento.</li>
-      <li>Os LLMs foram avaliados em modo zero-shot. Com ajuste fino ou prompt mais elaborado, o resultado pode mudar. O estudo não testou isso.</li>
-      <li>A classe leve (mild) continua o maior desafio para todos os modelos, com F1 de 0,38 para o ConvNeXt, e é consistente com a literatura sobre sinais iniciais e sutis.</li>
-      <li>Recall macro de 0,62 mostra que nem o modelo especializado é bom em todas as classes. A base desbalanceada limita o que se consegue com a arquitetura.</li>
-    </ul>
+  <div class="col">
+    <h2>O que a rede está olhando</h2>
+    <p>Na saúde, não basta acertar, também é preciso mostrar por quê. Com o Grad-CAM, pintamos as regiões da imagem que mais empurraram a nota de gravidade para cima.</p>
+  </div>
+  <div class="wide">
+    <figure class="fig" style="max-width:860px;margin-left:auto;margin-right:auto">
+      <img src="img/gradcam.jpg" alt="Dois casos de retinopatia leve: original, pré-processada e mapa Grad-CAM, com a nota de cada um na escala de gravidade" style="background:#fff;padding:10px" />
+      <figcaption><b>(a) Acerto:</b> retinopatia leve, nota 1,01. O mapa acende sobre pontos isolados no meio da retina, onde estão as lesões. <b>(b) Erro:</b> também era leve, mas o modelo deu nota −0,02 e chamou de saudável. Sem lesão visível, a atenção se espalha pelo disco óptico e pelos vasos, que são estruturas normais. As lesões desse caso eram sutis demais.</figcaption>
+    </figure>
+  </div>
+  <div class="col">
+    <p>Esses dois exemplos resumem o trabalho. Quando a lesão existe e é visível, a rede a encontra. Já a retinopatia leve, com poucos microaneurismas, continua sendo o caso difícil, para o modelo e também para quem lê o exame.</p>
+    <hr class="sep" />
   </div>
 </section>
 
-<section>
-  <div class="wrap">
-    <div class="lab">09 · PRÓXIMOS PASSOS</div>
-    <h2>Se eu continuasse</h2>
-    <ol class="steps">
-      <li>Validar o modelo em um dataset externo, de outra população ou outro equipamento de captura.</li>
-      <li>Testar ajuste fino de LLMs multimodais na mesma tarefa, para separar o que é limite da arquitetura do que é limite do protocolo zero-shot.</li>
-      <li>Investigar a confusão entre leve e saudável com exames de maior resolução ou com técnicas de explicabilidade (Grad-CAM).</li>
-    </ol>
-  </div>
-</section>
+</main>
 
 <footer>
-  <div class="wrap">
-    <p>Projeto de TCC · Universidade Presbiteriana Mackenzie, Faculdade de Computação e Informática, 2026.</p>
-    <p>Autores: Danilo Honda, Luis Darre, Anderson Borba. Código e dados completos ficam em repositório privado; os números desta página vêm do artigo do TCC.</p>
+  <div class="col">
+    <p>Trabalho de Conclusão de Curso, Universidade Presbiteriana Mackenzie, Faculdade de Computação e Informática, 2026.</p>
+    <p>Danilo Honda e Luis Darre, com orientação de Anderson Borba. O código e os dados ficam em repositório privado; os números desta página vêm do artigo e dos relatórios de teste.</p>
+    <p><a href="https://danilohonda.github.io/portifolio/">← voltar ao portfólio</a></p>
   </div>
 </footer>
 
 <script>
   const models = [
-    {
-      id: 'convnext', name: 'ConvNeXt-Small',
-      rows: [
-        ['Saudável', 0.94, 0.93, 0.93, 3883],
-        ['Leve', 0.32, 0.47, 0.38, 352],
-        ['Moderada', 0.76, 0.60, 0.67, 799],
-        ['Severa', 0.39, 0.59, 0.47, 145],
-        ['Proliferativa', 0.81, 0.52, 0.63, 91]
-      ],
-      note: 'Melhor resultado em todas as classes graves. A classe leve é o ponto fraco: 142 dos 352 casos reais foram classificados como saudáveis.'
-    },
-    {
-      id: 'gemini3', name: 'Gemini 3 Flash',
-      rows: [
-        ['Saudável', 0.80, 0.94, 0.87, 3883],
-        ['Leve', 0.04, 0.01, 0.02, 352],
-        ['Moderada', 0.44, 0.29, 0.35, 799],
-        ['Severa', 0.78, 0.05, 0.09, 145],
-        ['Proliferativa', 0.53, 0.33, 0.41, 91]
-      ],
-      note: 'Quando diz "severa", geralmente acerta (precisão 0,78), mas quase nunca diz: só 7 dos 145 severos foram identificados.'
-    },
-    {
-      id: 'gemini35', name: 'Gemini 3.5 Flash',
-      rows: [
-        ['Saudável', 0.79, 0.98, 0.88, 3883],
-        ['Leve', 0.04, 0.01, 0.01, 352],
-        ['Moderada', 0.54, 0.23, 0.32, 799],
-        ['Severa', 0.67, 0.03, 0.05, 145],
-        ['Proliferativa', 0.60, 0.36, 0.45, 91]
-      ],
-      note: 'Melhor acurácia entre os LLMs (76%), mas o comportamento é parecido: identifica bem a saúde e quase nada da patologia.'
-    },
-    {
-      id: 'gemma', name: 'Gemma-4-26b-a4b-it',
-      rows: [
-        ['Saudável', 0.77, 0.95, 0.85, 3883],
-        ['Leve', 0.02, 0.00, 0.00, 352],
-        ['Moderada', 0.33, 0.14, 0.20, 799],
-        ['Severa', 0.09, 0.01, 0.01, 145],
-        ['Proliferativa', 0.31, 0.24, 0.27, 91]
-      ],
-      note: 'Identificou um único caso leve. Em todas as classes patológicas o desempenho é próximo de zero ou muito baixo.'
-    }
+    { name: 'ConvNeXt-Small', rows: [
+        ['Saudável', 0.94, 0.93, 0.93, 3883], ['Leve', 0.32, 0.47, 0.38, 352], ['Moderada', 0.76, 0.60, 0.67, 799],
+        ['Severa', 0.39, 0.59, 0.47, 145], ['Proliferativa', 0.81, 0.52, 0.63, 91] ],
+      note: 'Encontra mais da metade dos casos em todos os estágios, exceto o leve, onde fica perto de 50%.' },
+    { name: 'Gemini 3 Flash', rows: [
+        ['Saudável', 0.80, 0.94, 0.87, 3883], ['Leve', 0.04, 0.01, 0.02, 352], ['Moderada', 0.44, 0.29, 0.35, 799],
+        ['Severa', 0.78, 0.05, 0.09, 145], ['Proliferativa', 0.53, 0.33, 0.41, 91] ],
+      note: 'Quando diz "severa", costuma acertar (precisão 0,78), mas quase nunca diz: encontrou 7 dos 145 casos.' },
+    { name: 'Gemini 3.5 Flash', rows: [
+        ['Saudável', 0.79, 0.98, 0.88, 3883], ['Leve', 0.04, 0.01, 0.01, 352], ['Moderada', 0.54, 0.23, 0.32, 799],
+        ['Severa', 0.67, 0.03, 0.05, 145], ['Proliferativa', 0.60, 0.36, 0.45, 91] ],
+      note: 'A melhor acurácia entre os LLMs (76%), com o mesmo padrão: reconhece o olho saudável e quase nada da doença.' },
+    { name: 'Gemma 4 26B', rows: [
+        ['Saudável', 0.77, 0.95, 0.85, 3883], ['Leve', 0.02, 0.00, 0.00, 352], ['Moderada', 0.33, 0.14, 0.20, 799],
+        ['Severa', 0.09, 0.01, 0.01, 145], ['Proliferativa', 0.31, 0.24, 0.27, 91] ],
+      note: 'Identificou um único caso leve. Em todos os estágios da doença, o desempenho fica próximo de zero.' }
   ];
-
-  const tabs = document.getElementById('tabs');
-  const table = document.getElementById('class-table');
-  const notes = document.getElementById('class-notes');
-
-  function fmt(x) { return x.toFixed(2).replace('.', ','); }
-
-  function render(idx) {
-    const m = models[idx];
-    [...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', i === idx));
-    table.innerHTML =
-      '<thead><tr><th>Classe</th><th>Precisão</th><th>Recall</th><th>F1</th><th>Casos reais</th><th style="width:30%">Recall</th></tr></thead><tbody>' +
-      m.rows.map(([c, p, r, f, s]) =>
-        `<tr><td>${c}</td><td>${fmt(p)}</td><td>${fmt(r)}</td><td>${fmt(f)}</td><td>${s}</td>` +
-        `<td><div class="bar ${r < 0.5 ? 'red' : ''}" style="min-width:0"><i style="width:${Math.round(r * 100)}%"></i></div></td></tr>`
-      ).join('') + '</tbody>';
-    notes.textContent = m.note;
+  const fmt = x => x.toFixed(2).replace('.', ',');
+  const tabs = document.getElementById('tabs'), table = document.getElementById('class-table'), note = document.getElementById('class-note');
+  function render(i) {
+    const m = models[i];
+    [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', i === j));
+    table.innerHTML = '<thead><tr><th>Estágio</th><th>Precisão</th><th>Recall</th><th>F1</th><th>Casos</th><th style="width:28%"></th></tr></thead><tbody>' +
+      m.rows.map(([c, p, r, f, s]) => `<tr><td>${c}</td><td>${fmt(p)}</td><td>${fmt(r)}</td><td>${fmt(f)}</td><td>${s.toLocaleString('pt-BR')}</td>` +
+        `<td><div class="rbar ${r < 0.5 ? 'low' : ''}"><i style="width:${Math.round(r * 100)}%"></i></div></td></tr>`).join('') + '</tbody>';
+    note.textContent = m.note;
   }
-
-  models.forEach((m, i) => {
-    const b = document.createElement('button');
-    b.setAttribute('role', 'tab');
-    b.textContent = m.name;
-    b.addEventListener('click', () => render(i));
-    tabs.appendChild(b);
-  });
+  models.forEach((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.textContent = m.name; b.onclick = () => render(i); tabs.appendChild(b); });
   render(0);
+
+  // matriz de confusão do ConvNeXt no teste (linha = real, coluna = previsto)
+  const labels = ['Saudável', 'Leve', 'Moderada', 'Severa', 'Prolif.'];
+  const cm = [[3611, 221, 43, 4, 4], [142, 165, 44, 1, 0], [95, 121, 476, 106, 1], [8, 2, 44, 85, 6], [3, 1, 18, 22, 47]];
+  const el = document.getElementById('cm');
+  el.insertAdjacentHTML('beforeend', '<div></div>' + labels.map(l => `<div class="h">${l}</div>`).join(''));
+  cm.forEach((row, i) => {
+    const tot = row.reduce((a, b) => a + b, 0);
+    el.insertAdjacentHTML('beforeend', `<div class="rh">${labels[i]}</div>` + row.map((v, j) => {
+      const share = v / tot, a = Math.min(1, Math.sqrt(share));
+      const bg = i === j ? `rgba(29,27,24,${0.08 + a * 0.85})` : `rgba(155,44,36,${a * 0.9})`;
+      const fg = a > 0.5 ? '#F6F2EA' : '#1D1B18';
+      return `<div class="c ${i === j ? 'diag' : ''}" style="background:${bg};color:${fg}" title="${Math.round(share * 100)}% dos casos ${labels[i].toLowerCase()}">${v.toLocaleString('pt-BR')}</div>`;
+    }).join(''));
+  });
 </script>
 </body>
 </html>
